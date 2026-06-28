@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>홍명보 보트 게임 - LA에서 인천까지</title>
+    <!-- Tailwind CSS for UI Layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            image-rendering: pixelated;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.5);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4 text-white">
+
+    <!-- Game Title Header -->
+    <div class="text-center mb-3">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 drop-shadow-lg tracking-wider">
+            🚢 홍명보 보트 게임 ✈️
+        </h1>
+        <p class="text-sm text-slate-300 mt-1">LA에서 인천까지! 병맛과 분노가 가득한 좌충우돌 논스톱 태평양 횡단</p>
+    </div>
+
+    <!-- Main Workspace Container -->
+    <div class="relative flex flex-col xl:flex-row gap-6 items-center justify-center w-full max-w-6xl">
+        
+        <!-- Instruction Board (Left side) -->
+        <div class="w-full xl:w-80 bg-slate-800/80 backdrop-blur-md p-5 rounded-2xl border border-slate-700 shadow-xl space-y-4">
+            <h2 class="text-xl font-bold text-yellow-300 border-b border-slate-600 pb-2 text-center">🎮 조작 및 난이도 가이드</h2>
+            
+            <div class="space-y-3 text-sm">
+                <div class="bg-slate-900/60 p-3 rounded-lg border border-pink-500/30">
+                    <span class="text-pink-400 font-bold block mb-1">🛩️ [연결된 비행기] 조작</span>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">W</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">S</kbd> 키: 비행기 위 / 아래 이동</li>
+                        <li><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">U</kbd> 키: 녹 방지제 분사 (녹 -25)</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-900/60 p-3 rounded-lg border border-cyan-500/30">
+                    <span class="text-cyan-400 font-bold block mb-1">⛵ [홍명보 배] 조작</span>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">P</kbd> 키 연타: 페달 밟기 (속도 증가)</li>
+                        <li><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">E</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">D</kbd> 키: 배 위 / 아래 이동</li>
+                        <li><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-white font-mono">F</kbd> 키: 도시락 투척 (배고픔 +30)</li>
+                    </ul>
+                </div>
+
+                <div class="bg-red-950/40 p-3 rounded-lg border border-red-500/30">
+                    <span class="text-red-400 font-bold block mb-1">🔥 초고속 소모 알림</span>
+                    <p class="text-xs leading-relaxed text-slate-300">
+                        포만감 소모와 비행기 부식 속도가 **극도로 가속**되었습니다! 잠시라도 급식과 정비를 게을리하면 즉시 침몰합니다!
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canvas and Game UI Display -->
+        <div class="relative flex flex-col items-center">
+            
+            <!-- Floating Scoreboard / Status on top of Canvas -->
+            <div class="w-[800px] max-w-full bg-slate-900/90 border-t border-x border-slate-700 rounded-t-2xl px-6 py-3 flex flex-col md:flex-row justify-between items-center gap-3 text-sm md:text-base">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <span class="text-gray-400 text-xs block">현재 위치</span>
+                        <span id="currentLocText" class="text-emerald-400 font-bold">🇺🇸 LA 연안 출발</span>
+                    </div>
+                    <div class="h-8 w-[1px] bg-slate-700 hidden md:block"></div>
+                    <div>
+                        <span class="text-gray-400 text-xs block">인천까지 남은 거리</span>
+                        <span id="distanceText" class="text-yellow-400 font-bold">9,600.0 km</span>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <span class="text-gray-400 text-xs block">현재 항해 속도</span>
+                        <span id="speedIndicator" class="text-sky-400 font-bold">10.0 km/h</span>
+                    </div>
+                    <button id="btnPause" class="bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs transition">일시정지</button>
+                </div>
+            </div>
+
+            <!-- Main Canvas Game Arena -->
+            <div class="relative">
+                <canvas id="gameCanvas" width="800" height="500" class="border-b border-x border-slate-700 cursor-crosshair"></canvas>
+                
+                <!-- Game Over Overlay Screen -->
+                <div id="gameOverScreen" class="absolute inset-0 bg-black/85 flex flex-col items-center justify-center hidden p-6 text-center">
+                    <h2 class="text-5xl font-black text-red-500 mb-2 tracking-widest drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)]">⛵ 항해 실패...</h2>
+                    <p id="failReason" class="text-lg text-slate-300 max-w-md mb-6 leading-relaxed">배가 굶주리거나 비행기가 침몰하여 태평양 한가운데 고립되었습니다.</p>
+                    <button id="btnRestart" class="px-8 py-4 bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-bold text-xl rounded-full shadow-lg transform active:scale-95 transition duration-150">
+                        처음부터 다시 항해하기
+                    </button>
+                </div>
+
+                <!-- Game Clear Overlay Screen -->
+                <div id="gameClearScreen" class="absolute inset-0 bg-gradient-to-b from-indigo-950/90 to-blue-900/90 flex flex-col items-center justify-center hidden p-6 text-center">
+                    <span class="text-6xl mb-2 animate-bounce">🇰🇷🎉</span>
+                    <h2 class="text-5xl font-black text-emerald-400 mb-2 tracking-widest drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)]">인천항 무사 도착!</h2>
+                    <p class="text-lg text-slate-200 max-w-lg mb-6 leading-relaxed">
+                        홍명보 감독은 험난한 갈매기와 남아공 국기, 굶주림과 녹의 역경을 이겨내고 마침내 인천에 안착했습니다! 당신은 명장입니다!
+                    </p>
+                    <div id="clearStat" class="bg-slate-900/80 px-6 py-4 rounded-xl border border-emerald-500/30 mb-6 text-sm text-slate-300">
+                        ...
+                    </div>
+                    <button id="btnRestartClear" class="px-8 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-xl rounded-full shadow-lg transform active:scale-95 transition duration-150">
+                        영광의 재도전
+                    </button>
+                </div>
+
+                <!-- Game Start Overlay Screen -->
+                <div id="gameStartScreen" class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-7xl mb-2">🎖️🚢✈️</div>
+                    <h2 class="text-4xl font-extrabold text-yellow-400 mb-3">태평양 극한 횡단 개시!</h2>
+                    <p class="text-slate-300 max-w-lg text-sm md:text-base leading-relaxed mb-4">
+                        철퇴 축구의 전설, <b>"홍명보"</b> 보트와 복구 비행기가 달립니다. 끊임없이 페달을 밟고 기체 정비와 급식을 유지하며 장애물을 피하세요!
+                    </p>
+                    
+                    <!-- Difficulty Selection Toggle -->
+                    <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 mb-6 w-full max-w-sm">
+                        <span class="text-sm text-slate-400 block mb-2 font-bold">난이도 선택</span>
+                        <div class="flex justify-center gap-4">
+                            <button id="btnDiffEasy" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition text-sm flex-1 border-2 border-emerald-400">
+                                😊 쉬움 모드<br><span class="text-[10px] font-normal text-emerald-200">배고픔/녹 속도 3배 가속</span>
+                            </button>
+                            <button id="btnDiffHard" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold transition text-sm flex-1 border-2 border-transparent">
+                                💀 매운맛 모드<br><span class="text-[10px] font-normal text-slate-500">배고픔/녹 속도 6배 초지옥</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btnStart" class="px-10 py-4 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-slate-950 font-black text-2xl rounded-full shadow-lg transform active:scale-95 transition duration-150">
+                        태평양 항해 시작!
+                    </button>
+                </div>
+            </div>
+
+            <!-- On-Screen Virtual Buttons Panel (For easier/mouse/mobile controls) -->
+            <div class="w-[800px] max-w-full bg-slate-900 border-x border-slate-700 p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="bg-slate-950/60 p-2 rounded-lg border border-pink-500/30 flex flex-col items-center justify-between">
+                    <span class="text-xs text-pink-400 font-bold mb-1">🛩️ 비행기 무빙 (W / S)</span>
+                    <div class="flex gap-2 w-full">
+                        <button id="btnMoveW" class="flex-1 bg-slate-800 hover:bg-slate-700 active:bg-pink-900 py-2.5 rounded font-bold text-sm transition">W (위)</button>
+                        <button id="btnMoveS" class="flex-1 bg-slate-800 hover:bg-slate-700 active:bg-pink-900 py-2.5 rounded font-bold text-sm transition">S (아래)</button>
+                    </div>
+                </div>
+                <div class="bg-slate-950/60 p-2 rounded-lg border border-cyan-500/30 flex flex-col items-center justify-between">
+                    <span class="text-xs text-cyan-400 font-bold mb-1">⛵ 보트 무빙 (E / D)</span>
+                    <div class="flex gap-2 w-full">
+                        <button id="btnMoveE" class="flex-1 bg-slate-800 hover:bg-slate-700 active:bg-cyan-900 py-2.5 rounded font-bold text-sm transition">E (위)</button>
+                        <button id="btnMoveD" class="flex-1 bg-slate-800 hover:bg-slate-700 active:bg-cyan-900 py-2.5 rounded font-bold text-sm transition">D (아래)</button>
+                    </div>
+                </div>
+                <div class="bg-slate-950/60 p-2 rounded-lg border border-emerald-500/30 flex flex-col items-center justify-between col-span-1">
+                    <span class="text-xs text-emerald-400 font-bold mb-1">🌾 아이템 관리</span>
+                    <div class="flex gap-2 w-full">
+                        <button id="btnItemF" class="flex-1 bg-emerald-800 hover:bg-emerald-700 active:bg-emerald-600 py-2.5 rounded font-bold text-xs transition">F (급식)</button>
+                        <button id="btnItemU" class="flex-1 bg-cyan-800 hover:bg-cyan-700 active:bg-cyan-600 py-2.5 rounded font-bold text-xs transition">U (정비)</button>
+                    </div>
+                </div>
+                <div class="bg-slate-950/60 p-2 rounded-lg border border-yellow-500/30 flex flex-col items-center justify-between col-span-1">
+                    <span class="text-xs text-yellow-400 font-bold mb-1">🚀 가속 페달</span>
+                    <button id="btnPedal" class="w-full bg-yellow-600 hover:bg-yellow-500 active:bg-yellow-400 text-slate-950 py-2.5 rounded font-black text-sm transition">P (페달 밟기)</button>
+                </div>
+            </div>
+
+            <!-- Footer Small Tip -->
+            <div class="w-[800px] max-w-full bg-slate-950 text-slate-400 text-xs px-4 py-2 text-center rounded-b-2xl border-b border-x border-slate-800">
+                💡 Tip: 이제 가만히 있어도 보트가 기본 속도로 자동 서서히 전진하며, P 키를 누르면 최고 속도로 비행하듯이 나아갑니다!
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Game Logic -->
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // UI Elements
+        const distanceText = document.getElementById("distanceText");
+        const speedIndicator = document.getElementById("speedIndicator");
+        const currentLocText = document.getElementById("currentLocText");
+        const gameOverScreen = document.getElementById("gameOverScreen");
+        const gameClearScreen = document.getElementById("gameClearScreen");
+        const gameStartScreen = document.getElementById("gameStartScreen");
+        const failReason = document.getElementById("failReason");
+        const clearStat = document.getElementById("clearStat");
+        const btnStart = document.getElementById("btnStart");
+        const btnRestart = document.getElementById("btnRestart");
+        const btnRestartClear = document.getElementById("btnRestartClear");
+        const btnPause = document.getElementById("btnPause");
+
+        // Difficulty Selection Elements
+        const btnDiffEasy = document.getElementById("btnDiffEasy");
+        const btnDiffHard = document.getElementById("btnDiffHard");
+
+        // --- GAME PARAMETERS ---
+        const TOTAL_DISTANCE = 9600; // Total distance in km
+        let gameActive = false;
+        let isPaused = false;
+        let distanceCovered = 0; 
+        let globalSpeed = 0; 
+        let targetSpeed = 0; 
+        let totalTimeSec = 0;
+        let keyState = {};
+        
+        // Difficulty Setting
+        let isEasyMode = true; // Default to Easy
+
+        // Lives System
+        let boatCollisions = 0;
+        let planeCollisions = 0;
+        const MAX_COLLISIONS = 3;
+
+        // Dynamic Backgrounds (Parallax Scroll)
+        let skyScroll = 0;
+        let seaScroll = 0;
+
+        // Player Entities
+        const boat = {
+            x: 150,
+            y: 380,
+            width: 130,
+            height: 50,
+            targetY: 380,
+            minY: 270,
+            maxY: 450,
+            hunger: 100,
+            maxHunger: 100
+        };
+
+        const plane = {
+            x: 150,
+            y: 90,
+            width: 110,
+            height: 45,
+            targetY: 90,
+            minY: 20,
+            maxY: 210,
+            rust: 0,
+            maxRust: 100
+        };
+
+        // Obstacles array
+        let obstacles = [];
+        let particles = [];
+        let visualEffects = []; 
+
+        // Timers for Spawning Obstacles
+        let lastObstacleSpawn = 0;
+        let obstacleSpawnInterval = 1500; 
+
+        // Difficulty Button Toggles
+        btnDiffEasy.addEventListener("click", () => {
+            isEasyMode = true;
+            btnDiffEasy.className = "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition text-sm flex-1 border-2 border-emerald-400";
+            btnDiffHard.className = "px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold transition text-sm flex-1 border-2 border-transparent";
+        });
+
+        btnDiffHard.addEventListener("click", () => {
+            isEasyMode = false;
+            btnDiffEasy.className = "px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold transition text-sm flex-1 border-2 border-transparent";
+            btnDiffHard.className = "px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition text-sm flex-1 border-2 border-red-400";
+        });
+
+        // On-Screen Control Buttons Actions
+        function triggerPedalAction() {
+            if (!gameActive || isPaused) return;
+            if (boat.hunger > 0) {
+                targetSpeed = Math.min(15, targetSpeed + 1.2);
+                createPedalParticle();
+            } else {
+                triggerFloatingText("배고픔 0%! 페달을 밟을 힘이 없습니다!", boat.x + 50, boat.y - 10, "#ef4444");
+            }
+        }
+
+        function triggerFoodAction() {
+            if (!gameActive || isPaused) return;
+            boat.hunger = Math.min(boat.maxHunger, boat.hunger + 30);
+            triggerFloatingText("🍱 급식 공급 완료 (+30)", boat.x + 50, boat.y - 15, "#10b981");
+            createNourishParticles(boat.x + 50, boat.y + 20, "#10b981");
+        }
+
+        function triggerRustAction() {
+            if (!gameActive || isPaused) return;
+            plane.rust = Math.max(0, plane.rust - 25);
+            triggerFloatingText("🧼 녹 제거 완료 (-25)", plane.x + 50, plane.y + plane.height + 15, "#06b6d4");
+            createNourishParticles(plane.x + 50, plane.y + 20, "#06b6d4");
+        }
+
+        // Virtual buttons mouse/touch link
+        document.getElementById("btnPedal").addEventListener("click", triggerPedalAction);
+        document.getElementById("btnItemF").addEventListener("click", triggerFoodAction);
+        document.getElementById("btnItemU").addEventListener("click", triggerRustAction);
+
+        // Continuous movement buttons (mousedown/touchstart support)
+        const setupHoldButton = (btnId, keyName) => {
+            const btn = document.getElementById(btnId);
+            const startPress = (e) => { e.preventDefault(); keyState[keyName] = true; };
+            const endPress = (e) => { e.preventDefault(); keyState[keyName] = false; };
+            btn.addEventListener("mousedown", startPress);
+            btn.addEventListener("mouseup", endPress);
+            btn.addEventListener("mouseleave", endPress);
+            btn.addEventListener("touchstart", startPress);
+            btn.addEventListener("touchend", endPress);
+        };
+
+        setupHoldButton("btnMoveW", "KeyW");
+        setupHoldButton("btnMoveS", "KeyS");
+        setupHoldButton("btnMoveE", "KeyE");
+        setupHoldButton("btnMoveD", "KeyD");
+
+        // Track key events using robust e.code (ignores IME/language settings)
+        window.addEventListener("keydown", (e) => {
+            const code = e.code;
+            keyState[code] = true;
+
+            if (!gameActive) {
+                if (code === 'KeyP') {
+                    startGame();
+                }
+                return;
+            }
+
+            if (code === 'KeyP') triggerPedalAction();
+            if (code === 'KeyF') triggerFoodAction();
+            if (code === 'KeyU') triggerRustAction();
+        });
+
+        window.addEventListener("keyup", (e) => {
+            keyState[e.code] = false;
+        });
+
+        // Click buttons
+        btnStart.addEventListener("click", startGame);
+        btnRestart.addEventListener("click", resetToMain);
+        btnRestartClear.addEventListener("click", resetToMain);
+        btnPause.addEventListener("click", () => {
+            if (!gameActive) return;
+            isPaused = !isPaused;
+            btnPause.innerText = isPaused ? "계속하기" : "일시정지";
+            btnPause.className = isPaused 
+                ? "bg-emerald-600 hover:bg-emerald-500 px-3 py-1 rounded text-xs transition"
+                : "bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs transition";
+        });
+
+        // Floating Text visual effect generator
+        function triggerFloatingText(text, x, y, color) {
+            visualEffects.push({
+                text: text,
+                x: x,
+                y: y,
+                color: color,
+                alpha: 1.0,
+                life: 60 
+            });
+        }
+
+        // Particle Generators
+        function createPedalParticle() {
+            for (let i = 0; i < 3; i++) {
+                particles.push({
+                    x: boat.x + 10,
+                    y: boat.y + boat.height - 10,
+                    vx: -(Math.random() * 3 + 1),
+                    vy: (Math.random() * 2 - 1),
+                    radius: Math.random() * 4 + 2,
+                    color: "rgba(255, 255, 255, 0.7)",
+                    life: 30
+                });
+            }
+        }
+
+        function createNourishParticles(x, y, color) {
+            for (let i = 0; i < 12; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: Math.random() * 3 + 2,
+                    color: color,
+                    life: 40
+                });
+            }
+        }
+
+        function createExplosionParticles(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: Math.random() * 5 + 3,
+                    color: color,
+                    life: 50
+                });
+            }
+        }
+
+        // Spawn logic
+        function spawnObstacle() {
+            const now = Date.now();
+            const currentInterval = Math.max(800, obstacleSpawnInterval - (globalSpeed * 80));
+            
+            if (now - lastObstacleSpawn > (isEasyMode ? currentInterval * 1.3 : currentInterval)) {
+                const isSky = Math.random() > 0.5;
+                let newObs;
+
+                if (isSky) {
+                    const isMexico = Math.random() > 0.4;
+                    newObs = {
+                        x: canvas.width + 50,
+                        y: Math.random() * (plane.maxY - plane.minY) + plane.minY,
+                        width: isMexico ? 60 : 45,
+                        height: isMexico ? 45 : 30,
+                        type: isMexico ? "MEXICO" : "SEAGULL",
+                        color: isMexico ? "#10b981" : "#f1f5f9",
+                        speedMultiplier: (isMexico ? 1.4 : 1.1) * (isEasyMode ? 0.85 : 1.0)
+                    };
+                } else {
+                    const isSA = Math.random() > 0.4;
+                    
+                    let spawnY;
+                    if (isSA && Math.random() > 0.5) {
+                        spawnY = boat.maxY; 
+                    } else {
+                        spawnY = Math.random() * (boat.maxY - boat.minY) + boat.minY; 
+                    }
+
+                    newObs = {
+                        x: canvas.width + 50,
+                        y: spawnY,
+                        width: isSA ? 60 : 50,
+                        height: isSA ? 40 : 35,
+                        type: isSA ? "SOUTH_AF_FLAG" : "SHARK",
+                        color: isSA ? "#3b82f6" : "#475569",
+                        speedMultiplier: (isSA ? 1.3 : 1.0) * (isEasyMode ? 0.85 : 1.0)
+                    };
+                }
+
+                obstacles.push(newObs);
+                lastObstacleSpawn = now;
+            }
+        }
+
+        function startGame() {
+            gameActive = true;
+            isPaused = false;
+            gameStartScreen.classList.add("hidden");
+            gameOverScreen.classList.add("hidden");
+            gameClearScreen.classList.add("hidden");
+            
+            // Initialization
+            distanceCovered = 0;
+            globalSpeed = 0;
+            targetSpeed = 0;
+            totalTimeSec = 0;
+            obstacles = [];
+            particles = [];
+            visualEffects = [];
+            
+            boatCollisions = 0;
+            planeCollisions = 0;
+            
+            boat.y = 380;
+            boat.targetY = 380;
+            boat.hunger = 100;
+            
+            plane.y = 90;
+            plane.targetY = 90;
+            plane.rust = 0;
+
+            const timeNow = Date.now();
+            lastObstacleSpawn = timeNow;
+        }
+
+        function resetToMain() {
+            gameActive = false;
+            gameStartScreen.classList.remove("hidden");
+            gameOverScreen.classList.add("hidden");
+            gameClearScreen.classList.add("hidden");
+        }
+
+        function triggerGameOver(reason) {
+            gameActive = false;
+            gameOverScreen.classList.remove("hidden");
+            failReason.innerText = reason;
+        }
+
+        function triggerGameClear() {
+            gameActive = false;
+            gameClearScreen.classList.remove("hidden");
+            clearStat.innerHTML = `
+                <p class="font-bold text-lg mb-1">📊 항해 기록 보고서</p>
+                <p>소요 시간: <span class="text-yellow-400">${Math.floor(totalTimeSec)}초</span></p>
+                <p>난이도: <span class="text-emerald-400">${isEasyMode ? "쉬움 😊" : "매운맛 💀"}</span></p>
+                <p>태평양 횡단 코스 완주 완료! (LA 연안 ➡️ 인천항)</p>
+            `;
+        }
+
+        // --- DRAWING UTILITIES ---
+
+        function drawSAFlag(ctx, x, y, w, h) {
+            ctx.fillStyle = "#ef4444";
+            ctx.fillRect(x, y, w, h/2);
+            ctx.fillStyle = "#3b82f6";
+            ctx.fillRect(x, y + h/2, w, h/2);
+            
+            ctx.fillStyle = "#10b981";
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + w * 0.4, y + h/2);
+            ctx.lineTo(x, y + h);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "#eab308";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + w * 0.4, y + h/2);
+            ctx.lineTo(x, y + h);
+            ctx.stroke();
+
+            ctx.fillStyle = "#000000";
+            ctx.beginPath();
+            ctx.moveTo(x, y + h * 0.2);
+            ctx.lineTo(x + w * 0.25, y + h/2);
+            ctx.lineTo(x, y + h * 0.8);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawMexicoFlag(ctx, x, y, w, h) {
+            const band = w / 3;
+            ctx.fillStyle = "#15803d";
+            ctx.fillRect(x, y, band, h);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(x + band, y, band, h);
+            ctx.fillStyle = "#b91c1c";
+            ctx.fillRect(x + band * 2, y, band, h);
+
+            ctx.fillStyle = "#854d0e";
+            ctx.beginPath();
+            ctx.arc(x + w/2, y + h/2, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawShark(ctx, x, y, w, h) {
+            ctx.fillStyle = "#475569";
+            ctx.beginPath();
+            ctx.ellipse(x + w/2, y + h/2, w/2, h/3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.4, y + h * 0.25);
+            ctx.lineTo(x + w * 0.6, y - h * 0.2);
+            ctx.lineTo(x + w * 0.7, y + h * 0.3);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.1, y + h/2);
+            ctx.lineTo(x, y + h * 0.1);
+            ctx.lineTo(x + w * 0.15, y + h/2);
+            ctx.lineTo(x, y + h * 0.9);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.arc(x + w * 0.8, y + h * 0.4, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.75, y + h * 0.6);
+            ctx.lineTo(x + w * 0.8, y + h * 0.5);
+            ctx.lineTo(x + w * 0.85, y + h * 0.6);
+            ctx.stroke();
+        }
+
+        function drawSeagull(ctx, x, y, w, h) {
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 4;
+            ctx.lineCap = "round";
+
+            const leftY = y + Math.sin(Date.now() * 0.01) * 8;
+            const rightY = y + Math.sin(Date.now() * 0.01) * 8;
+            
+            ctx.beginPath();
+            ctx.moveTo(x, leftY);
+            ctx.quadraticCurveTo(x + w * 0.25, y - h * 0.3, x + w * 0.5, y);
+            ctx.quadraticCurveTo(x + w * 0.75, y - h * 0.3, x + w, rightY);
+            ctx.stroke();
+
+            ctx.fillStyle = "#eab308";
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.5, y);
+            ctx.lineTo(x + w * 0.58, y + 2);
+            ctx.lineTo(x + w * 0.5, y + 5);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Cross-browser safe rounded rectangle drawer to prevent crashes
+        function drawRoundedRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawCelestial(ctx) {
+            const cx = 700 - (distanceCovered * 0.04) % 900;
+            const cy = 60;
+
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#fef08a";
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(cx, cy, 25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        // --- NEW HUD CARD (Renders inside the Canvas Top Right) ---
+        function drawHUDCard(ctx) {
+            const hx = 550;
+            const hy = 15;
+            const hw = 230;
+            const hh = 120;
+
+            // Semi-transparent frosted card background
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+            ctx.lineWidth = 2;
+            
+            // Draw Rounded Rectangle using custom safe function
+            drawRoundedRect(ctx, hx, hy, hw, hh, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            // 1. Boat Life (Hearts)
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 12px 'Jua'";
+            ctx.textAlign = "left";
+            ctx.fillText("⛵ 보트 생명:", hx + 15, hy + 25);
+            
+            const boatHearts = "❤️".repeat(Math.max(0, MAX_COLLISIONS - boatCollisions)) + "🖤".repeat(boatCollisions);
+            ctx.font = "12px 'Jua'";
+            ctx.fillText(boatHearts, hx + 105, hy + 25);
+
+            // 2. Plane Life (Hearts)
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 12px 'Jua'";
+            ctx.fillText("🛩️ 비행기 생명:", hx + 15, hy + 45);
+            
+            const planeHearts = "❤️".repeat(Math.max(0, MAX_COLLISIONS - planeCollisions)) + "🖤".repeat(planeCollisions);
+            ctx.fillText(planeHearts, hx + 105, hy + 45);
+
+            // 3. Hunger Gauge
+            ctx.font = "11px 'Jua'";
+            ctx.fillStyle = "#38bdf8"; // Light Blue
+            ctx.fillText(`🌾 보트 포만감: ${Math.floor(boat.hunger)}%`, hx + 15, hy + 75);
+            
+            // Gauge bar bg
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(hx + 15, hy + 82, hw - 30, 6);
+            // Gauge fill
+            ctx.fillStyle = boat.hunger < 30 ? "#ef4444" : "#10b981";
+            ctx.fillRect(hx + 15, hy + 82, (hw - 30) * (boat.hunger / boat.maxHunger), 6);
+
+            // 4. Rust Gauge
+            ctx.fillStyle = "#f472b6"; // Light Pink
+            ctx.fillText(`🧼 비행기 녹 수치: ${Math.floor(plane.rust)}%`, hx + 15, hy + 103);
+            
+            // Gauge bar bg
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(hx + 15, hy + 110, hw - 30, 6);
+            // Gauge fill
+            ctx.fillStyle = plane.rust > 70 ? "#ef4444" : "#eab308";
+            ctx.fillRect(hx + 15, hy + 110, (hw - 30) * (plane.rust / plane.maxRust), 6);
+        }
+
+        // --- MAIN GAME LOOP ---
+        function updateAndRender() {
+            if (!isPaused && gameActive) {
+                totalTimeSec += 1 / 60;
+                
+                // 1. 실시간 배고픔 & 녹 게이지 감소/증가 공식 (게임 활성화 시 실시간 소모)
+                const hungerMultiplier = isEasyMode ? 0.050 : 0.120;
+                const rustMultiplier = isEasyMode ? 0.040 : 0.090;
+                
+                boat.hunger = Math.max(0, boat.hunger - hungerMultiplier); 
+                plane.rust = Math.min(plane.maxRust, plane.rust + rustMultiplier); 
+
+                // 2. CONTROLS HANDLING USING e.code (Layout Independent)
+                // 비행기 Y Control (W / S)
+                if (keyState['KeyW']) {
+                    plane.targetY = Math.max(plane.minY, plane.targetY - 5);
+                }
+                if (keyState['KeyS']) {
+                    plane.targetY = Math.min(plane.maxY, plane.targetY + 5);
+                }
+                
+                // 보트 Y Control (E / D)
+                if (keyState['KeyE']) {
+                    boat.targetY = Math.max(boat.minY, boat.targetY - 5);
+                }
+                if (keyState['KeyD']) {
+                    boat.targetY = Math.min(boat.maxY, boat.targetY + 5);
+                }
+
+                // 기체 완만 보간 처리
+                boat.y += (boat.targetY - boat.y) * 0.1;
+
+                // 녹의 하중 짓누름 효과
+                const rustWeight = (plane.rust / plane.maxRust) * 3.5;
+                plane.targetY += rustWeight;
+                if (plane.targetY > plane.maxY) plane.targetY = plane.maxY;
+                plane.y += (plane.targetY - plane.y) * 0.1;
+
+                // 감속 마찰
+                const friction = 0.035;
+                if (targetSpeed > 0) {
+                    targetSpeed -= friction;
+                } else {
+                    targetSpeed = 0;
+                }
+
+                globalSpeed += (targetSpeed - globalSpeed) * 0.08;
+                if (globalSpeed < 0.05) globalSpeed = 0;
+
+                // [수정 핵심] 실시간 거리 소모 연동 공식 패치!
+                // 페달을 안 밟아도 초당 5km씩 자동 전진 (5 / 60)
+                // 페달을 풀로 밟으면 최대 초당 30km까지 점진적 가속 (5 + 25)
+                const baseKmPerFrame = 5 / 60; 
+                const pedalKmPerFrame = (globalSpeed / 15) * (25 / 60); 
+                distanceCovered += (baseKmPerFrame + pedalKmPerFrame);
+                
+                if (distanceCovered >= TOTAL_DISTANCE) {
+                    distanceCovered = TOTAL_DISTANCE;
+                    triggerGameClear();
+                }
+
+                // 기계적 파괴 검사
+                if (plane.y >= boat.y - 15) {
+                    triggerGameOver("정비 불량으로 인해 무거워진 비행기가 보트를 덮쳐 완파되었습니다! (U 키 정비 필수)");
+                }
+                // 아사 검사
+                if (boat.hunger <= 0 && globalSpeed <= 0.01) {
+                    triggerGameOver("선원들이 극심한 굶주림으로 항해 불능 상태에 빠졌습니다! (F 키 급식 필수)");
+                }
+
+                // 배경 루프 스크롤
+                skyScroll = (skyScroll + (0.5 + globalSpeed * 0.25)) % canvas.width;
+                seaScroll = (seaScroll + (1.2 + globalSpeed * 0.8)) % canvas.width;
+
+                // 3. SPAWN AND UPDATE OBSTACLES
+                spawnObstacle();
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    let obs = obstacles[i];
+                    const currentObsSpeed = (2.2 + globalSpeed * 0.95) * obs.speedMultiplier;
+                    obs.x -= currentObsSpeed;
+
+                    let collides = false;
+
+                    if (obs.type === "SEAGULL" || obs.type === "MEXICO") {
+                        if (obs.x < plane.x + plane.width &&
+                            obs.x + obs.width > plane.x &&
+                            obs.y < plane.y + plane.height &&
+                            obs.y + obs.height > plane.y) {
+                            collides = true;
+                            planeCollisions++;
+                            
+                            triggerFloatingText(`💥 비행기 충돌! (남은 생명: ${MAX_COLLISIONS - planeCollisions})`, plane.x, plane.y - 10, "#f87171");
+                            
+                            if (planeCollisions >= MAX_COLLISIONS) {
+                                createExplosionParticles(plane.x + plane.width/2, plane.y + plane.height/2, "#ef4444");
+                                triggerGameOver("비행기가 공중 장애물과 3번 충돌하여 엔진이 완전히 박살났습니다!");
+                                continue;
+                            }
+                        }
+                    } else {
+                        if (obs.x < boat.x + boat.width &&
+                            obs.x + obs.width > boat.x &&
+                            obs.y < boat.y + boat.height &&
+                            obs.y + obs.height > boat.y) {
+                            collides = true;
+                            boatCollisions++;
+                            
+                            triggerFloatingText(`💥 보트 충돌! (남은 생명: ${MAX_COLLISIONS - boatCollisions})`, boat.x, boat.y - 10, "#f87171");
+                            
+                            if (boatCollisions >= MAX_COLLISIONS) {
+                                createExplosionParticles(boat.x + boat.width/2, boat.y + boat.height/2, "#3b82f6");
+                                triggerGameOver("홍명보 보트가 해상 장애물과 3번 충돌하여 태평양 해저에 수장되었습니다!");
+                                continue;
+                            }
+                        }
+                    }
+
+                    if (collides) {
+                        createExplosionParticles(obs.x + obs.width/2, obs.y + obs.height/2, obs.color);
+                        targetSpeed = Math.max(0, targetSpeed - 4.5);
+                        globalSpeed = Math.max(0, globalSpeed - 4.5);
+                        obstacles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (obs.x + obs.width < -100) {
+                        obstacles.splice(i, 1);
+                    }
+                }
+
+                // 파티클 엔진
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    let p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life--;
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                    }
+                }
+
+                // 텍스트 효과
+                for (let i = visualEffects.length - 1; i >= 0; i--) {
+                    let v = visualEffects[i];
+                    v.y -= 0.6;
+                    v.life--;
+                    v.alpha = v.life / 60;
+                    if (v.life <= 0) {
+                        visualEffects.splice(i, 1);
+                    }
+                }
+            }
+
+            // --- RENDERING SCENE ---
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. SKY BACKGROUND
+            let skyGrd = ctx.createLinearGradient(0, 0, 0, 250);
+            skyGrd.addColorStop(0, "#0f172a");
+            skyGrd.addColorStop(1, "#1e3a8a");
+            ctx.fillStyle = skyGrd;
+            ctx.fillRect(0, 0, canvas.width, 250);
+
+            drawCelestial(ctx);
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+            ctx.beginPath();
+            ctx.arc((50 - skyScroll) + (skyScroll < 50 ? canvas.width : 0), 120, 45, 0, Math.PI * 2);
+            ctx.arc((110 - skyScroll) + (skyScroll < 110 ? canvas.width : 0), 100, 60, 0, Math.PI * 2);
+            ctx.arc((170 - skyScroll) + (skyScroll < 170 ? canvas.width : 0), 120, 45, 0, Math.PI * 2);
+            ctx.arc((450 - skyScroll) + (skyScroll < 450 ? canvas.width : 0), 70, 30, 0, Math.PI * 2);
+            ctx.arc((500 - skyScroll) + (skyScroll < 500 ? canvas.width : 0), 60, 45, 0, Math.PI * 2);
+            ctx.arc((550 - skyScroll) + (skyScroll < 550 ? canvas.width : 0), 70, 30, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. SEA BACKGROUND
+            let seaGrd = ctx.createLinearGradient(0, 250, 0, canvas.height);
+            seaGrd.addColorStop(0, "#0284c7");
+            seaGrd.addColorStop(1, "#1d4ed8");
+            ctx.fillStyle = seaGrd;
+            ctx.fillRect(0, 250, canvas.width, 250);
+
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 250);
+            ctx.lineTo(canvas.width, 250);
+            ctx.stroke();
+
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+            ctx.lineWidth = 3;
+            for (let lineY = 270; lineY < canvas.height; lineY += 35) {
+                const waveOffset = (seaScroll * (1 + (lineY - 250) * 0.003)) % canvas.width;
+                ctx.beginPath();
+                for (let x = -50; x < canvas.width + 50; x += 40) {
+                    const relativeX = x - waveOffset;
+                    ctx.quadraticCurveTo(
+                        relativeX + 10, 
+                        lineY - 6 + Math.sin((relativeX + lineY) * 0.02) * 4, 
+                        relativeX + 20, 
+                        lineY
+                    );
+                }
+                ctx.stroke();
+            }
+
+            // 3. TETHER STICK
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = "#000";
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(boat.x + boat.width * 0.45, boat.y + 10);
+            ctx.lineTo(plane.x + plane.width * 0.45, plane.y + plane.height - 10);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(boat.x + boat.width * 0.45 + 3, boat.y + 10);
+            ctx.lineTo(plane.x + plane.width * 0.45 + 3, plane.y + plane.height - 10);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // 4. DRAW PLAYER PLANE
+            ctx.save();
+            ctx.translate(plane.x, plane.y);
+            
+            const rustColorVal = Math.floor((plane.rust / plane.maxRust) * 150);
+            ctx.fillStyle = `rgb(${120 + rustColorVal}, ${110 - rustColorVal * 0.6}, ${110 - rustColorVal})`;
+            
+            ctx.beginPath();
+            ctx.ellipse(plane.width * 0.5, plane.height * 0.5, plane.width * 0.45, plane.height * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = `rgb(${80 + rustColorVal}, ${80 - rustColorVal * 0.5}, ${80 - rustColorVal})`;
+            ctx.beginPath();
+            ctx.moveTo(plane.width * 0.1, plane.height * 0.3);
+            ctx.lineTo(0, plane.height * 0.02);
+            ctx.lineTo(plane.width * 0.25, plane.height * 0.35);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = `rgb(${100 + rustColorVal}, 90, 100)`;
+            ctx.fillRect(plane.width * 0.4, plane.height * 0.05, plane.width * 0.15, plane.height * 0.9);
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.ellipse(plane.width * 0.72, plane.height * 0.4, 12, 6, Math.PI * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            const propellerSpeed = 0.05 + globalSpeed * 0.15;
+            const propellerAngle = Date.now() * propellerSpeed;
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(plane.width * 0.95, plane.height * 0.5);
+            ctx.lineTo(plane.width * 0.95 + Math.cos(propellerAngle) * 20, plane.height * 0.5 + Math.sin(propellerAngle) * 20);
+            ctx.moveTo(plane.width * 0.95, plane.height * 0.5);
+            ctx.lineTo(plane.width * 0.95 - Math.cos(propellerAngle) * 20, plane.height * 0.5 - Math.sin(propellerAngle) * 20);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "11px 'Jua'";
+            ctx.textAlign = "center";
+            ctx.fillText("H-PLANE", plane.width * 0.45, plane.height * 0.55);
+
+            ctx.restore();
+
+            // 5. DRAW PLAYER BOAT
+            ctx.save();
+            ctx.translate(boat.x, boat.y);
+
+            ctx.fillStyle = "#d97706";
+            ctx.beginPath();
+            ctx.moveTo(0, 10);
+            ctx.lineTo(boat.width * 0.7, 10);
+            ctx.quadraticCurveTo(boat.width, 10, boat.width, boat.height * 0.5);
+            ctx.quadraticCurveTo(boat.width, boat.height - 5, boat.width * 0.75, boat.height);
+            ctx.lineTo(0, boat.height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(15, 0, boat.width * 0.45, 12);
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(45, 2, 12, 6);
+
+            if (globalSpeed > 1) {
+                ctx.fillStyle = "rgba(255,255,255,0.7)";
+                ctx.beginPath();
+                ctx.arc(boat.width - 10, boat.height - 10 + Math.sin(Date.now()*0.02)*3, 8 + globalSpeed*0.5, 0, Math.PI * 2);
+                ctx.arc(5, boat.height - 5, 4 + globalSpeed*0.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = "#1e293b";
+            ctx.font = "bold 20px 'Jua'";
+            ctx.textAlign = "center";
+            ctx.shadowColor = "rgba(255, 255, 255, 0.4)";
+            ctx.shadowBlur = 2;
+            ctx.fillText("홍 명 보", boat.width * 0.45, boat.height * 0.65);
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(20, boat.height - 15, 8, 0, Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = "#000000";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(20, boat.height - 15, 8, 0, Math.PI*2);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // 6. DRAW OBSTACLES
+            for (let obs of obstacles) {
+                if (obs.type === "SEAGULL") {
+                    drawSeagull(ctx, obs.x, obs.y, obs.width, obs.height);
+                } else if (obs.type === "MEXICO") {
+                    drawMexicoFlag(ctx, obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "9px 'Jua'";
+                    ctx.fillText("멕시코 타코", obs.x, obs.y - 4);
+                } else if (obs.type === "SHARK") {
+                    drawShark(ctx, obs.x, obs.y, obs.width, obs.height);
+                } else if (obs.type === "SOUTH_AF_FLAG") {
+                    drawSAFlag(ctx, obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "9px 'Jua'";
+                    ctx.fillText("남아공", obs.x, obs.y - 4);
+                }
+            }
+
+            // 7. DRAW PARTICLES
+            for (let p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 8. DRAW POPUP VISUAL TEXT EFFECTS
+            for (let v of visualEffects) {
+                ctx.save();
+                ctx.globalAlpha = v.alpha;
+                ctx.fillStyle = v.color;
+                ctx.font = "bold 14px 'Jua'";
+                ctx.shadowColor = "#000";
+                ctx.shadowBlur = 4;
+                ctx.fillText(v.text, v.x, v.y);
+                ctx.restore();
+            }
+
+            // 9. DRAW FLOATING HUD CARD IN GAME CANVAS (Top Right Side)
+            if (gameActive) {
+                drawHUDCard(ctx);
+            }
+
+            // 10. UPDATE TOP MAIN HUD (실시간 소수점 거리 소모 연산 적용)
+            if (gameActive) {
+                const distanceLeft = Math.max(0, TOTAL_DISTANCE - distanceCovered);
+                // 실시간으로 .1km 단위까지 아주 정밀하고 매끄럽게 흐르도록 소수점 첫째자리 출력 설정
+                distanceText.innerText = `${distanceLeft.toFixed(1)} km`;
+                
+                // 실제 이동 속도에 기본 크루징 속도(10km/h)를 더해서 출력하여 시각적 직관성 부여
+                const currentSpeedDisplay = 10.0 + (globalSpeed * 20.0);
+                speedIndicator.innerText = `${currentSpeedDisplay.toFixed(1)} km/h`;
+
+                const percentage = distanceCovered / TOTAL_DISTANCE;
+                if (percentage < 0.25) {
+                    currentLocText.innerText = "🇺🇸 LA 태평양 입구";
+                } else if (percentage < 0.5) {
+                    currentLocText.innerText = "🌊 하와이 부근 해역";
+                } else if (percentage < 0.75) {
+                    currentLocText.innerText = "🐋 괌 부근 태평양 한가운데";
+                } else if (percentage < 0.92) {
+                    currentLocText.innerText = "🇯🇵 일본 쓰시마 해협 근방";
+                } else {
+                    currentLocText.innerText = "🇰🇷 인천 앞바다 돌입!";
+                }
+            }
+
+            requestAnimationFrame(updateAndRender);
+        }
+
+        updateAndRender();
+    </script>
+</body>
+</html>
